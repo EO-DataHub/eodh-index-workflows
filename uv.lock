@@ -290,7 +290,7 @@ wheels = [
 ]
 
 [[package]]
-name = "eodh-workflow-starter"
+name = "eodh-index-workflows"
 version = "0.4.1"
 source = { virtual = "." }
 dependencies = [

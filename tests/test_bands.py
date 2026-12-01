@@ -1,4 +1,4 @@
-"""Stage 2: ARD and L2A items, the shared band() reader, and remote asset hrefs."""
+"""ARD and L2A items, the shared band() reader, and remote asset hrefs."""
 
 import json
 import re
@@ -31,7 +31,7 @@ def _rewrite_hrefs(staged: Path, href_for) -> None:
 
 
 @pytest.mark.parametrize("name", ["l2a", "ard"])
-def test_stage2_workflow_picks_red_and_nir_by_common_name(name, request, tmp_path):
+def test_workflow_picks_red_and_nir_by_common_name(name, request, tmp_path):
     staged = request.getfixturevalue(f"{name}_staged")
     rules = EXPECTED_BANDS[name]
     item_dir = item_json_path(staged).parent
@@ -51,7 +51,7 @@ def test_stage2_workflow_picks_red_and_nir_by_common_name(name, request, tmp_pat
     np.testing.assert_allclose(data[inside], expected[inside], rtol=1e-5, atol=1e-6)
 
 
-def test_stage2_band_gives_local_path_for_relative_href_and_url_for_absolute_href(ard_staged):
+def test_band_gives_local_path_for_relative_href_and_url_for_absolute_href(ard_staged):
     from common import band
 
     item_path = item_json_path(ard_staged)
@@ -66,7 +66,7 @@ def test_stage2_band_gives_local_path_for_relative_href_and_url_for_absolute_hre
         assert remote[1] == 3
 
 
-def test_stage2_products_read_bands_only_through_common_band():
+def test_products_read_bands_only_through_common_band():
     products = list((ROOT / "src" / "products").glob("*.py"))
     assert products
     for path in products:
@@ -76,7 +76,7 @@ def test_stage2_products_read_bands_only_through_common_band():
 
 
 @pytest.mark.parametrize("name", ["l2a", "ard"])
-def test_stage2_file_url_hrefs_give_the_same_output_as_relative_hrefs(name, request, tmp_path):
+def test_file_url_hrefs_give_the_same_output_as_relative_hrefs(name, request, tmp_path):
     staged = request.getfixturevalue(f"{name}_staged")
     relative, relative_transform, _ = read_output(run_ndvi(staged, tmp_path / "relative"))
 
@@ -87,7 +87,7 @@ def test_stage2_file_url_hrefs_give_the_same_output_as_relative_hrefs(name, requ
     np.testing.assert_array_equal(absolute, relative)
 
 
-def test_stage2_dockerfile_sets_gdal_options_for_remote_cogs():
+def test_dockerfile_sets_gdal_options_for_remote_cogs():
     dockerfile = (ROOT / "Dockerfile").read_text()
     for name, value in [
         ("GDAL_DISABLE_READDIR_ON_OPEN", "EMPTY_DIR"),
@@ -99,14 +99,14 @@ def test_stage2_dockerfile_sets_gdal_options_for_remote_cogs():
         assert re.search(rf"\b{name}=\"?{value}\"?(\s|\\|$)", dockerfile), name
 
 
-def test_stage2_failed_remote_read_names_the_href(l2a_staged, tmp_path):
+def test_failed_remote_read_names_the_href(l2a_staged, tmp_path):
     # Nothing listens on port 9 of the loopback address, so the read fails at once without a network.
     _rewrite_hrefs(l2a_staged, lambda key, path: f"http://127.0.0.1:9/{key}.tif")
     with pytest.raises(Exception, match=re.escape("http://127.0.0.1:9/")):
         run_ndvi(l2a_staged, tmp_path / "out")
 
 
-def test_stage2_file_url_with_a_host_is_rejected(tmp_path):
+def test_file_url_with_a_host_is_rejected(tmp_path):
     from common.bands import gdal_path
 
     local = tmp_path / "a.tif"

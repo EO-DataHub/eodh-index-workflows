@@ -17,7 +17,7 @@ def _run(staged, output_dir):
     return catalog, next(catalog.get_children())
 
 
-def test_stage1_output_is_valid_and_renderable(l2a_staged, tmp_path):
+def test_output_is_valid_and_renderable(l2a_staged, tmp_path):
     _, collection = _run(l2a_staged, tmp_path / "out")
     [item] = list(collection.get_items())
     assert item.id == f"{ITEM_IDS['l2a']}_ndvi"
@@ -30,7 +30,7 @@ def test_stage1_output_is_valid_and_renderable(l2a_staged, tmp_path):
     assert item.assets["data"].media_type.startswith("image/tiff")
 
 
-def test_stage1_each_run_gets_its_own_collection(l2a_staged, tmp_path):
+def test_each_run_gets_its_own_collection(l2a_staged, tmp_path):
     first_catalog, first = _run(l2a_staged, tmp_path / "first")
     second_catalog, second = _run(l2a_staged, tmp_path / "second")
     assert first_catalog.id == second_catalog.id

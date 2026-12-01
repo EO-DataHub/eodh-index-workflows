@@ -1,4 +1,4 @@
-"""Stage 1: the dispatcher in src/workflow.py, the AOI, and NDVI on the staged golden L2A item."""
+"""The dispatcher in src/workflow.py, the AOI, and NDVI on the staged golden L2A item."""
 
 import importlib
 import json
@@ -21,14 +21,14 @@ L2A_ID = ITEM_IDS["l2a"]
 
 
 @pytest.mark.parametrize("name", [None, "eodh-unknown"])
-def test_stage1_missing_or_unknown_workflow_fails_listing_known_names(l2a_staged, tmp_path, name):
+def test_missing_or_unknown_workflow_fails_listing_known_names(l2a_staged, tmp_path, name):
     with pytest.raises(Exception, match="eodh-ndvi") as error:
         run_ndvi(l2a_staged, tmp_path / "out", workflow=name)
     if name:
         assert name in str(error.value)
 
 
-def test_stage1_products_and_shared_code_live_in_their_folders():
+def test_products_and_shared_code_live_in_their_folders():
     products = [p for p in (SRC / "products").glob("*.py") if p.name != "__init__.py"]
     [ndvi] = [p for p in products if "ndvi" in p.stem]
     module = importlib.import_module(f"products.{ndvi.stem}")
@@ -56,7 +56,7 @@ def new_product_module():
     importlib.reload(workflow)
 
 
-def test_stage1_new_product_module_is_found_without_changing_dispatcher(new_product_module, tmp_path):
+def test_new_product_module_is_found_without_changing_dispatcher(new_product_module, tmp_path):
     params = {"workflow": NEW_PRODUCT, "aoi": AOI_JSON}
     assert workflow.run(WorkflowInputs(params=params), tmp_path) == ("ran", params)
 
@@ -78,7 +78,7 @@ AOI_MULTI = {"type": "MultiPolygon", "coordinates": [AOI_BOX["coordinates"]]}
     [AOI_BOX, AOI_MULTI, _feature(AOI_BOX), _feature(AOI_MULTI)],
     ids=["polygon", "multipolygon", "feature-polygon", "feature-multipolygon"],
 )
-def test_stage1_aoi_accepts_polygon_multipolygon_or_feature_string(l2a_staged, tmp_path, aoi):
+def test_aoi_accepts_polygon_multipolygon_or_feature_string(l2a_staged, tmp_path, aoi):
     data, _, _ = read_output(run_ndvi(l2a_staged, tmp_path / "out", aoi=json.dumps(aoi)))
     assert np.isfinite(data).sum() > 40000
 
@@ -94,12 +94,12 @@ def test_stage1_aoi_accepts_polygon_multipolygon_or_feature_string(l2a_staged, t
     ],
     ids=["missing", "point", "feature-collection", "feature-linestring", "not-json"],
 )
-def test_stage1_aoi_rejects_anything_else_saying_what_was_received(l2a_staged, tmp_path, aoi, received):
+def test_aoi_rejects_anything_else_saying_what_was_received(l2a_staged, tmp_path, aoi, received):
     with pytest.raises(Exception, match=re.escape(received)):
         run_ndvi(l2a_staged, tmp_path / "out", aoi=aoi)
 
 
-def test_stage1_output_covers_overlap_of_aoi_bbox_and_scene(l2a_staged, tmp_path):
+def test_output_covers_overlap_of_aoi_bbox_and_scene(l2a_staged, tmp_path):
     # The AOI runs past the east edge of the staged scene.
     aoi = box(-1.335, 51.740, -1.29, 51.750)
     [red] = l2a_staged.glob("*/red.tif")
@@ -123,7 +123,7 @@ def test_stage1_output_covers_overlap_of_aoi_bbox_and_scene(l2a_staged, tmp_path
         assert out.bounds.bottom == pytest.approx(expected[1], abs=10.5)
 
 
-def test_stage1_pixels_outside_aoi_polygon_are_nan(l2a_staged, tmp_path):
+def test_pixels_outside_aoi_polygon_are_nan(l2a_staged, tmp_path):
     triangle = {
         "type": "Polygon",
         "coordinates": [[[-1.345, 51.735], [-1.315, 51.735], [-1.345, 51.753], [-1.345, 51.735]]],
@@ -136,7 +136,7 @@ def test_stage1_pixels_outside_aoi_polygon_are_nan(l2a_staged, tmp_path):
     assert np.isfinite(data[inside]).all()
 
 
-def test_stage1_aoi_that_does_not_overlap_fails(l2a_staged, tmp_path):
+def test_aoi_that_does_not_overlap_fails(l2a_staged, tmp_path):
     london = box(-0.15, 51.49, -0.10, 51.52)
     with pytest.raises(Exception, match=re.escape(f"AOI does not overlap item {L2A_ID}")):
         run_ndvi(l2a_staged, tmp_path / "out", aoi=json.dumps(london))
@@ -151,7 +151,7 @@ def _set_pixels(path, values):
         dst.write(data, 1)
 
 
-def test_stage1_ndvi_scales_l2a_once_and_treats_values_at_or_below_zero_as_nodata(l2a_staged, tmp_path):
+def test_ndvi_scales_l2a_once_and_treats_values_at_or_below_zero_as_nodata(l2a_staged, tmp_path):
     [red] = l2a_staged.glob("*/red.tif")
     nir = red.with_name("nir.tif")
     with rasterio.open(red) as src:
@@ -178,7 +178,7 @@ def test_stage1_ndvi_scales_l2a_once_and_treats_values_at_or_below_zero_as_nodat
             assert actual == pytest.approx(expected, abs=1e-5), (r, c)
 
 
-def test_stage1_l2a_without_scale_and_offset_fails_naming_item_and_asset(l2a_staged, tmp_path):
+def test_l2a_without_scale_and_offset_fails_naming_item_and_asset(l2a_staged, tmp_path):
     path = item_json_path(l2a_staged)
     item = json.loads(path.read_text())
     del item["assets"]["red"]["raster:bands"]
@@ -190,7 +190,7 @@ def test_stage1_l2a_without_scale_and_offset_fails_naming_item_and_asset(l2a_sta
     assert "red" in str(raised.value)
 
 
-def test_stage2_l2a_missing_offset_defaults_to_zero(l2a_staged, tmp_path):
+def test_l2a_missing_offset_defaults_to_zero(l2a_staged, tmp_path):
     path = item_json_path(l2a_staged)
     item = json.loads(path.read_text())
     for key in ("red", "nir"):
@@ -224,7 +224,7 @@ def test_stage2_l2a_missing_offset_defaults_to_zero(l2a_staged, tmp_path):
             assert actual == pytest.approx(expected, abs=1e-5), (r, c)
 
 
-def test_stage1_output_item_and_collection_follow_the_ndvi_product(l2a_staged, tmp_path):
+def test_output_item_and_collection_follow_the_ndvi_product(l2a_staged, tmp_path):
     spec = run_ndvi(l2a_staged, tmp_path / "out")
 
     [item] = spec.items

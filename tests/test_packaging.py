@@ -32,7 +32,7 @@ def _names(section) -> dict:
     return {entry.get("id", entry.get("class")): entry for entry in section}
 
 
-def test_stage3_cwl_runs_the_ndvi_product_from_the_image():
+def test_cwl_runs_the_ndvi_product_from_the_image():
     nodes, graph = _graph(CWL)
     assert sorted(node["class"] for node in graph) == ["CommandLineTool", "Workflow"]
     workflow, tool = nodes["Workflow"], nodes["CommandLineTool"]
@@ -50,12 +50,12 @@ def test_stage3_cwl_runs_the_ndvi_product_from_the_image():
     assert requirements["DockerRequirement"]["dockerPull"] == f"ghcr.io/eo-datahub/eodh-index-workflows:{version}"
 
 
-def test_stage3_template_cwl_is_removed():
+def test_template_cwl_is_removed():
     assert not (ROOT / "cwl" / "workflow.cwl").exists()
     assert "cwl/workflow.cwl" not in (ROOT / "Makefile").read_text()
 
 
-def test_stage3_record_offers_ndvi_for_both_collections_with_item_and_aoi_inputs():
+def test_record_offers_ndvi_for_both_collections_with_item_and_aoi_inputs():
     record = json.loads(RECORD.read_text())
     properties = record["properties"]
     assert record["id"] == "eodh-ndvi"
@@ -89,7 +89,7 @@ def _versions(repo: Path, *args) -> subprocess.CompletedProcess:
     )
 
 
-def test_stage3_versions_check_and_bump_cover_every_cwl(repo_copy):
+def test_versions_check_and_bump_cover_every_cwl(repo_copy):
     shown = _versions(repo_copy, "check")
     assert shown.returncode == 0, shown.stderr
     assert "eodh-ndvi.cwl" in shown.stdout and "eodh-other.cwl" in shown.stdout
@@ -106,7 +106,7 @@ def test_stage3_versions_check_and_bump_cover_every_cwl(repo_copy):
         assert "eodh-index-workflows:0.4.2" in text, cwl.name
 
 
-def test_stage3_readme_lists_products_and_how_to_add_one():
+def test_readme_lists_products_and_how_to_add_one():
     readme = (ROOT / "README.md").read_text()
     assert "eodh-ndvi" in readme
     assert re.search(r"^#+ .*add.*product", readme, re.IGNORECASE | re.MULTILINE)
