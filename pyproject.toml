@@ -2,7 +2,7 @@
 name = "eodh-index-workflows"
 # The version of the image and every product. It must match `s:softwareVersion` and the `dockerPull` tag in each cwl/*.cwl.
 # Change them all with `make bump VERSION=x.y.z`.
-version = "0.4.1"
+version = "0.5.0"
 description = "Spectral index workflows for the EODH Workflow Runner that write renderable STAC outputs"
 readme = "README.md"
 requires-python = ">=3.13"

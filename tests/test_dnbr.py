@@ -29,6 +29,7 @@ NAME = "eodh-dnbr"
 BASELINE = "2023-05-01/2023-05-31"
 BASELINE_ID = "S2A_T30UXC_20230510T112121_L2A"
 ITEM_DATE = date(2023, 6, 8)
+AOI_REQUIRED = "The aoi parameter is required: a GeoJSON Polygon, MultiPolygon or Feature, as a string"
 DIVERGING = {
     "brbg", "bwr", "coolwarm", "piyg", "prgn", "puor", "rdbu", "rdgy", "rdylbu", "rdylgn", "seismic", "spectral",
 }  # fmt: skip
@@ -189,6 +190,12 @@ def test_dnbr_output_names_the_baseline_item_and_renders_dnbr_and_severity(dnbr_
     assert classes <= {int(key) for key in colormap}
 
 
+@pytest.mark.parametrize("aoi", [None, "", "  "], ids=["missing", "empty", "spaces"])
+def test_dnbr_without_an_aoi_fails_with_the_required_message(l2a_staged, tmp_path, aoi):
+    with pytest.raises(Exception, match=re.escape(AOI_REQUIRED)):
+        run_product(NAME, l2a_staged, tmp_path / "out", aoi=aoi, baseline=BASELINE)
+
+
 def _cwl_nodes(name: str) -> dict:
     return {node["class"]: node for node in yaml.safe_load((ROOT / "cwl" / f"{name}.cwl").read_text())["$graph"]}
 
@@ -210,7 +217,9 @@ def test_dnbr_cwl_job_examples_and_record_follow_ndvi_with_a_baseline_date_range
         "type": "string",
         "inputBinding": {"prefix": "--baseline=", "separate": False},
     }
-    assert tool_inputs == ndvi["CommandLineTool"]["inputs"]
+    ndvi_tool_inputs = dict(ndvi["CommandLineTool"]["inputs"])
+    assert tool_inputs.pop("aoi") == {"type": "string", "inputBinding": ndvi_tool_inputs.pop("aoi")["inputBinding"]}
+    assert tool_inputs == ndvi_tool_inputs
     for key in ("requirements", "hints", "baseCommand", "outputs"):
         assert cwl["CommandLineTool"][key] == ndvi["CommandLineTool"][key], key
 

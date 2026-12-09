@@ -1,7 +1,7 @@
 """Code shared by the products: the input item, the AOI, the band reader, the brightness rule and the
 single-index product."""
 
-from .aoi import parse_aoi, write_aoi_cog
+from .aoi import parse_aoi, parse_optional_aoi, write_aoi_cog
 from .bands import band, brightness
 from .baseline import find_baseline_item
 from .fetch import fetch_item, item_input
@@ -14,6 +14,7 @@ __all__ = [
     "find_baseline_item",
     "item_input",
     "parse_aoi",
+    "parse_optional_aoi",
     "reflectance",
     "run_index_product",
     "write_aoi_cog",

@@ -7,10 +7,10 @@
     ],
     "properties": {
         "created": "2026-11-26T00:00:00Z",
-        "updated": "2026-11-26T00:00:00Z",
+        "updated": "2026-12-08T00:00:00Z",
         "type": "workflow",
         "title": "NDWI",
-        "description": "Calculates the Normalised Difference Water Index, (green - nir) / (green + nir), for one Sentinel-2 L2A or Sentinel-2 ARD item over an area of interest. High values are water. Values are the same as EOPro's NDWI. The output is clipped to the area and shown with the rdbu colour map from -1 to 1, so water shows blue.",
+        "description": "Calculates the Normalised Difference Water Index, (green - nir) / (green + nir), for one Sentinel-2 L2A or Sentinel-2 ARD item over an area of interest. High values are water. Values are the same as EOPro's NDWI. The output covers the area of interest, or the whole scene if no area is given, and is shown with the rdbu colour map from -1 to 1, so water shows blue.",
         "keywords": [
             "ndwi",
             "water",
@@ -54,8 +54,8 @@
                 "label": "Area of interest",
                 "type": "vector",
                 "hubType": "aoi",
-                "description": "The area to calculate NDWI over, as a GeoJSON Polygon or MultiPolygon. Pixels outside it are left empty.",
-                "required": true
+                "description": "The area to calculate NDWI over, as a GeoJSON Polygon or MultiPolygon. Pixels outside it are left empty. With no area, NDWI covers the whole scene.",
+                "required": false
             }
         },
         "application:type": "cwl",

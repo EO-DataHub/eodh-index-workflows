@@ -86,17 +86,39 @@ def test_aoi_accepts_polygon_multipolygon_or_feature_string(l2a_staged, tmp_path
 @pytest.mark.parametrize(
     "aoi, received",
     [
-        (None, "aoi"),
         (json.dumps({"type": "Point", "coordinates": [-1.33, 51.74]}), "Point"),
         (json.dumps({"type": "FeatureCollection", "features": [_feature(AOI_BOX)]}), "FeatureCollection"),
         (json.dumps(_feature({"type": "LineString", "coordinates": [[-1.34, 51.74], [-1.32, 51.75]]})), "LineString"),
         ("not a geojson", "not a geojson"),
     ],
-    ids=["missing", "point", "feature-collection", "feature-linestring", "not-json"],
+    ids=["point", "feature-collection", "feature-linestring", "not-json"],
 )
 def test_aoi_rejects_anything_else_saying_what_was_received(l2a_staged, tmp_path, aoi, received):
     with pytest.raises(Exception, match=re.escape(received)):
         run_ndvi(l2a_staged, tmp_path / "out", aoi=aoi)
+
+
+@pytest.mark.parametrize("blank", ["", "  "], ids=["empty", "spaces"])
+def test_blank_aoi_gives_the_same_output_as_no_aoi(l2a_staged, tmp_path, blank):
+    missing, missing_transform, _ = read_output(run_ndvi(l2a_staged, tmp_path / "missing", aoi=None))
+    data, transform, _ = read_output(run_ndvi(l2a_staged, tmp_path / "blank", aoi=blank))
+    assert transform == missing_transform
+    np.testing.assert_array_equal(data, missing)
+
+
+@pytest.mark.parametrize("name", ["l2a_staged", "ard_staged"])
+def test_output_item_without_aoi_has_the_input_item_geometry(name, request, tmp_path):
+    # The whole-scene raster covers the full tile grid, which can be larger than the area the
+    # satellite captured, so the footprint comes from the input item instead.
+    staged = request.getfixturevalue(name)
+    expected = json.loads(item_json_path(staged).read_text())["geometry"]
+    [item] = run_ndvi(staged, tmp_path / "out", aoi=None).items
+    assert item.geometry == expected
+
+
+def test_output_item_with_aoi_keeps_the_raster_footprint(l2a_staged, tmp_path):
+    [item] = run_ndvi(l2a_staged, tmp_path / "out").items
+    assert item.geometry is None
 
 
 def test_output_covers_overlap_of_aoi_bbox_and_scene(l2a_staged, tmp_path):

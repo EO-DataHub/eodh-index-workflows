@@ -1,9 +1,10 @@
 """
-The area of interest: parse the `aoi` parameter, and write a raster clipped to it.
+The area of interest: parse the `aoi` parameter, and write a raster over it, or over the whole scene.
 
-The output covers the overlap of the AOI's bounding box and the scene, on the scene's own pixel
-grid. Pixels whose centre is outside the AOI polygon are NaN. The polygon becomes a mask raster
-on that grid, which `write_cog_chunked` reads as one more input, so no chunk needs the geometry.
+With an AOI, the output covers the overlap of the AOI's bounding box and the scene, on the scene's
+own pixel grid. Pixels whose centre is outside the AOI polygon are NaN. The polygon becomes a mask
+raster on that grid, which `write_cog_chunked` reads as one more input, so no chunk needs the
+geometry. With no AOI, the output covers the whole grid of the first band and has no polygon mask.
 """
 
 import json
@@ -33,10 +34,14 @@ AOI_TYPES = ("Polygon", "MultiPolygon")
 _DENSIFY_POINTS = 21
 
 
+def _is_blank(value: Optional[str]) -> bool:
+    return value is None or not str(value).strip()
+
+
 def parse_aoi(value: Optional[str]) -> dict:
     """The AOI geometry (EPSG:4326) from the `aoi` parameter: a GeoJSON Polygon, MultiPolygon, or a
-    Feature with one of those, as a string."""
-    if value is None or not str(value).strip():
+    Feature with one of those, as a string. A missing or blank value is an error."""
+    if _is_blank(value):
         raise ValueError("The aoi parameter is required: a GeoJSON Polygon, MultiPolygon or Feature, as a string")
     try:
         geojson = json.loads(value)
@@ -56,6 +61,12 @@ def parse_aoi(value: Optional[str]) -> dict:
             f"Received: {received}"
         )
     return {"type": geometry["type"], "coordinates": geometry["coordinates"]}
+
+
+def parse_optional_aoi(value: Optional[str]) -> Optional[dict]:
+    """The AOI geometry as `parse_aoi` gives it, or None when the value is missing, empty or only
+    whitespace (no AOI: the whole scene)."""
+    return None if _is_blank(value) else parse_aoi(value)
 
 
 def _preview(value, limit: int = 200) -> str:
@@ -174,16 +185,20 @@ def _write_mask(path: Path, inside: np.ndarray, crs, transform: Affine) -> Band:
 def write_aoi_cog(
     item_id: str,
     bands: Sequence[Band],
-    geometry: dict,
+    geometry: Optional[dict],
     output_cog: Path,
     compute: Callable[..., np.ndarray],
 ) -> Path:
-    """Write `compute(*arrays)` over the AOI as a float32 COG, on the grid of `bands[0]`.
+    """Write `compute(*arrays)` as a float32 COG, on the grid of `bands[0]`.
 
-    NaN outside the AOI polygon and wherever an input pixel is nodata.
+    With a `geometry`, the output covers the AOI and is NaN outside the AOI polygon. With None, it
+    covers the whole grid of `bands[0]`. In both cases it is NaN wherever an input pixel is nodata.
     """
     with _open_band(bands[0]) as reference:
-        window, transform, inside = aoi_grid(item_id, reference, geometry)
+        if geometry is None:
+            window, transform, inside = (0, 0, reference.width, reference.height), reference.transform, None
+        else:
+            window, transform, inside = aoi_grid(item_id, reference, geometry)
         crs, scene_transform = reference.crs, reference.transform
 
     with tempfile.TemporaryDirectory(prefix="aoi-") as workdir:
@@ -195,6 +210,8 @@ def write_aoi_cog(
                     raise ValueError(f"Band {band.path} has CRS {src.crs}, not the CRS {crs} of {bands[0].path}")
                 source_rect = None if src.transform == scene_transform else _source_rect(src, window, transform)
                 clipped.append(_vrt_band(src, band, window, transform, workdir / f"band{number}.vrt", source_rect))
+        if inside is None:
+            return write_cog_chunked(clipped, output_cog, compute)
         mask = _write_mask(workdir / "aoi_mask.tif", inside, crs, transform)
 
         def compute_inside(*arrays: np.ndarray) -> np.ndarray:
