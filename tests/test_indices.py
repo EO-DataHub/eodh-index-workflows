@@ -16,7 +16,7 @@ from affine import Affine
 
 import main
 import workflow
-from eodh_workflow import Band, output_problems
+from eodh_workflow import Band, output_problems, read_staged_item
 from golden_data import (
     AOI,
     AOI_JSON,
@@ -42,26 +42,14 @@ NDVI_GRID = {
     "l2a": ((10.0, 0.0, 614230.0, 0.0, -10.0, 5734920.0), "EPSG:32630", (206, 213)),
     "ard": ((10.0, 0.0, 445310.0, 0.0, -10.0, 206260.0), "EPSG:27700", (203, 210)),
 }
-# sha256 of cwl/eodh-ndvi.cwl with its version replaced by VERSION, recorded before this change.
-NDVI_CWL_SHA256 = "fdbc8fe11706babbe8e0ed8ad4cfab25db405034245a204652c10115a4f853f9"
-
-
-# sha256 of each earlier product's CWL with its version replaced by VERSION, and of its record, recorded at 0.3.0.
-EARLIER_CWL_SHA256 = {
-    "evi": "f880e0780429cdc091bee898670c3af449f5ae3bb75b833494b1e0ccb77289d1",
-    "savi": "75e7c2dae614711b32f04fea28b44baf5a42d9e321db8acdcaf90cd6d39cc135",
-    "nbr": "48313630b0989ddce8634fe4b342ee85d7b32450c4e8bb7d89f15067dc2ca3a4",
+# The input bands of each single-index product, in order. The output is on the grid of the first.
+INDEX_BANDS = {
+    "ndvi": ("red", "nir"),
+    "ndwi": ("green", "nir"),
+    "evi": ("nir", "red", "blue"),
+    "savi": ("nir", "red"),
+    "nbr": ("nir", "swir22"),
 }
-EARLIER_RECORD_SHA256 = {
-    "evi": "08817828c5d27801dccb8a6d03eeeb5ac2985b54c2285f536ec3f7f1ab3291e8",
-    "savi": "fb11aff06c7386c0abe2a4fe0049bab5accd67bfdece78e7e255398d8f5b2602",
-    "nbr": "ddc4dfb94274cc8eba3272db47126fd177ce580dfaa1d4a53a50f2a4fcf66ebf",
-}
-
-
-def _without_version(text: str) -> str:
-    text = re.sub(r"(s:softwareVersion: *)\S+", r"\1VERSION", text)
-    return re.sub(r"(eodh-index-workflows:)\S+", r"\1VERSION", text)
 
 
 def _cwl_nodes(path: Path) -> dict:
@@ -84,11 +72,6 @@ def test_ndvi_output_is_byte_for_byte_unchanged(name, request, tmp_path):
     assert hashlib.sha256(data.tobytes()).hexdigest() == NDVI_PIXELS_SHA256[name]
 
 
-def test_ndvi_cwl_is_unchanged_apart_from_the_version():
-    text = _without_version((ROOT / "cwl" / "eodh-ndvi.cwl").read_text())
-    assert hashlib.sha256(text.encode()).hexdigest() == NDVI_CWL_SHA256
-
-
 @pytest.mark.parametrize("product", ["ndvi", "evi", "savi", "nbr", "ndwi"])
 def test_product_module_leaves_the_shared_steps_to_the_shared_function(product):
     import common
@@ -100,14 +83,6 @@ def test_product_module_leaves_the_shared_steps_to_the_shared_function(product):
     assert SHARED_FUNCTION in source
     for shared_step in ("item_input(", "brightness(", "write_aoi_cog(", "OutputSpec(", "parse_aoi("):
         assert shared_step not in source, f"{product}.py calls {shared_step}"
-
-
-@pytest.mark.parametrize("product", ["evi", "savi", "nbr"])
-def test_earlier_product_cwl_and_record_are_unchanged_apart_from_the_version(product):
-    cwl = _without_version((ROOT / "cwl" / f"eodh-{product}.cwl").read_text())
-    assert hashlib.sha256(cwl.encode()).hexdigest() == EARLIER_CWL_SHA256[product]
-    record = json.loads((ROOT / "records" / f"eodh-{product}.json").read_text())
-    assert hashlib.sha256(json.dumps(record, sort_keys=True).encode()).hexdigest() == EARLIER_RECORD_SHA256[product]
 
 
 NIR = np.array([0.5, 0.3, 0.05])
@@ -226,18 +201,22 @@ def test_index_is_packaged_like_ndvi(product):
     assert links["vcs"] == {link["rel"]: link["href"] for link in ndvi_record["links"]}["vcs"]
 
 
-def test_write_aoi_cog_reads_a_20m_band_onto_the_10m_grid_by_nearest(l2a_staged, tmp_path):
+@pytest.mark.parametrize("aoi", [AOI, None], ids=["aoi", "no-aoi"])
+def test_write_aoi_cog_reads_a_20m_band_onto_the_10m_grid_by_nearest(aoi, l2a_staged, tmp_path):
     from common import write_aoi_cog
 
     paths = _staged_bands(l2a_staged)
     with rasterio.open(paths["nir"]) as nir, rasterio.open(paths["swir22"]) as swir22:
         assert (nir.res, swir22.res) == ((10.0, 10.0), (20.0, 20.0))
         nir_transform, raw, swir22_transform = nir.transform, swir22.read(1).astype("float64"), swir22.transform
+        nir_shape = (nir.height, nir.width)
 
     out = tmp_path / "out.tif"
-    write_aoi_cog("item", [Band(paths["nir"], 1), Band(paths["swir22"], 1)], AOI, out, lambda n, s: np.asarray(s, "f4"))
+    write_aoi_cog("item", [Band(paths["nir"], 1), Band(paths["swir22"], 1)], aoi, out, lambda n, s: np.asarray(s, "f4"))
     with rasterio.open(out) as src:
         data, transform, crs = src.read(1), src.transform, src.crs
+    if aoi is None:
+        assert (transform, data.shape) == (nir_transform, nir_shape)
 
     assert (transform.a, transform.e) == (nir_transform.a, nir_transform.e)
     assert ((transform.c - nir_transform.c) / 10.0).is_integer() and (
@@ -247,7 +226,7 @@ def test_write_aoi_cog_reads_a_20m_band_onto_the_10m_grid_by_nearest(l2a_staged,
     nearest = np.repeat(np.repeat(raw, 2, axis=0), 2, axis=1)
     nearest_transform = Affine(10.0, 0.0, swir22_transform.c, 0.0, -10.0, swir22_transform.f)
     expected = on_grid(nearest, nearest_transform, data.shape, transform)
-    inside = polygon_mask(data.shape, transform, crs)
+    inside = polygon_mask(data.shape, transform, crs) if aoi else np.ones(data.shape, dtype=bool)
     assert inside.sum() > 40000
     np.testing.assert_array_equal(data[inside], expected[inside].astype("float32"))
 
@@ -300,3 +279,55 @@ def test_index_writes_non_finite_results_as_nodata_and_valid_json(l2a_staged, tm
 
     for path in output_dir.rglob("*.json"):
         json.loads(path.read_text(), parse_constant=reject)
+
+
+def _formula_on_whole_scene(product: str, staged: Path):
+    """(values, transform, crs): the product's formula at every pixel of the grid of its first band,
+    with each band read at the pixel centre, nodata and reflectance <= 0 as NaN, and non-finite results as NaN."""
+    from common import band, brightness
+
+    item = read_staged_item(staged)
+    names = INDEX_BANDS[product]
+    first = band(item, names[0])
+    with rasterio.open(first.path) as reference:
+        shape, transform, crs = (reference.height, reference.width), reference.transform, reference.crs
+    rows, cols = np.indices(shape)
+    xs, ys = transform * (cols + 0.5, rows + 0.5)
+
+    reflectances = {}
+    for common_name in names:
+        source = band(item, common_name)
+        with rasterio.open(source.path) as src:
+            raw = src.read(source.index).astype("float64")
+            nodata = src.nodatavals[source.index - 1]
+            src_cols, src_rows = ~src.transform * (xs, ys)
+        if nodata is not None:
+            raw[raw == nodata] = np.nan
+        scale, offset = brightness(item, common_name)
+        values = raw[np.floor(src_rows).astype(int), np.floor(src_cols).astype(int)] * scale + offset
+        values[values <= 0] = np.nan
+        reflectances[common_name] = values
+
+    formula = getattr(importlib.import_module(f"products.{product}"), product)
+    with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+        result = np.asarray(formula(**reflectances)).astype("float32")
+    result[~np.isfinite(result)] = np.nan
+    return result, transform, crs
+
+
+@pytest.mark.parametrize("name", ["l2a", "ard"])
+@pytest.mark.parametrize("product", list(INDEX_BANDS))
+def test_index_without_aoi_is_the_formula_over_the_whole_scene(product, name, request, tmp_path):
+    staged = request.getfixturevalue(f"{name}_staged")
+    expected, scene_transform, scene_crs = _formula_on_whole_scene(product, staged)
+
+    data, transform, crs = read_output(run_product(f"eodh-{product}", staged, tmp_path / "whole", aoi=None))
+    assert (transform, crs, data.shape) == (scene_transform, scene_crs, expected.shape)
+    np.testing.assert_allclose(data, expected, rtol=1e-6, equal_nan=True)
+
+    clipped, clipped_transform, _ = read_output(run_product(f"eodh-{product}", staged, tmp_path / "aoi"))
+    assert np.isfinite(data).sum() > np.isfinite(clipped).sum()
+    inside = polygon_mask(clipped.shape, clipped_transform, crs)
+    assert inside.sum() > 40000
+    whole_inside = on_grid(data, transform, clipped.shape, clipped_transform)[inside]
+    np.testing.assert_array_equal(whole_inside, clipped[inside].astype("float64"))

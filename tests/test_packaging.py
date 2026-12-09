@@ -1,6 +1,5 @@
 """The eodh-ndvi CWL and catalogue record, versions over every CWL, the job fixture and the README."""
 
-import hashlib
 import json
 import re
 import shutil
@@ -18,6 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CWL = ROOT / "cwl" / "eodh-ndvi.cwl"
 RECORD = ROOT / "records" / "eodh-ndvi.json"
 JOB = ROOT / "cwl" / "eodh-ndvi.job.json"
+OPTIONAL_STRING = ("string?", ["null", "string"])
 
 
 def _graph(cwl_path: Path) -> dict:
@@ -40,7 +40,7 @@ def test_cwl_runs_the_ndvi_product_from_the_image():
 
     inputs = _names(workflow["inputs"])
     assert set(inputs) == {"stac_item", "aoi"}
-    assert inputs["aoi"]["type"] == "string"
+    assert inputs["aoi"]["type"] in OPTIONAL_STRING
 
     assert tool["arguments"] == ["--workflow=eodh-ndvi"]
     requirements = {**_names(tool.get("requirements", [])), **_names(tool.get("hints", []))}
@@ -154,13 +154,36 @@ def test_job_fixture_gives_the_hub_l2a_item_url_and_the_fixture_aoi():
     assert json.loads(job["aoi"]) == AOI
 
 
-def test_record_is_unchanged_and_keeps_raster_stac_item():
+def test_record_keeps_raster_stac_item():
     record = json.loads(RECORD.read_text())
-    digest = hashlib.sha256(json.dumps(record, sort_keys=True).encode()).hexdigest()
-    assert digest == "6d879ffab7aed11715f809b51fa5b6aae68a830e8111eecb68aa20667b621b0d"
     assert record["properties"]["inputParameters"]["stac_item"]["type"] == "raster"
 
 
 def test_cwl_folder_holds_exactly_the_six_product_cwls():
     cwls = sorted(cwl.stem for cwl in (ROOT / "cwl").glob("*.cwl"))
     assert cwls == ["eodh-dnbr", "eodh-evi", "eodh-nbr", "eodh-ndvi", "eodh-ndwi", "eodh-savi"]
+
+
+SINGLE_INDEX = ["eodh-ndvi", "eodh-ndwi", "eodh-evi", "eodh-savi", "eodh-nbr"]
+
+
+@pytest.mark.parametrize("name, optional", [(name, True) for name in SINGLE_INDEX] + [("eodh-dnbr", False)])
+def test_aoi_is_optional_for_single_index_products_and_required_for_dnbr(name, optional):
+    nodes, _ = _graph(ROOT / "cwl" / f"{name}.cwl")
+    for node in (nodes["Workflow"], nodes["CommandLineTool"]):
+        aoi = _names(node["inputs"])["aoi"]
+        assert (aoi["type"] in OPTIONAL_STRING) is optional, node["id"]
+        assert aoi["type"] in OPTIONAL_STRING + ("string",), node["id"]
+        assert "default" not in aoi, node["id"]
+    binding = _names(nodes["CommandLineTool"]["inputs"])["aoi"]["inputBinding"]
+    assert binding == {"prefix": "--aoi=", "separate": False}
+
+    record = json.loads((ROOT / "records" / f"{name}.json").read_text())
+    assert record["properties"]["inputParameters"]["aoi"]["required"] is (not optional)
+
+
+@pytest.mark.parametrize("name", SINGLE_INDEX)
+def test_single_index_product_has_a_no_aoi_l2a_example(name):
+    example = json.loads((ROOT / "examples" / f"{name}.l2a.no-aoi.execute.json").read_text())
+    with_aoi = json.loads((ROOT / "examples" / f"{name}.l2a.execute.json").read_text())
+    assert example == {"inputs": {"stac_item": with_aoi["inputs"]["stac_item"]}}

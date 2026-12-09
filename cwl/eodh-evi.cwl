@@ -2,7 +2,7 @@ cwlVersion: v1.2
 $namespaces:
   s: https://schema.org/
 # Must equal the pyproject.toml version and the dockerPull tag. Change all of them with `make bump VERSION=x.y.z`.
-s:softwareVersion: 0.4.1
+s:softwareVersion: 0.5.0
 schemas:
   - http://schema.org/version/9.0/schemaorg-current-http.rdf
 
@@ -14,6 +14,7 @@ $graph:
     doc: >-
       Enhanced Vegetation Index, 2.5 * (nir - red) / (nir + 6 * red - 7.5 * blue + 1), for one Sentinel-2
       L2A or Sentinel-2 ARD item over an area of interest. Writes a COG clipped to the area, with renderable STAC.
+      With no area, the COG covers the whole scene.
     requirements:
       # The runner sizes the job's pods from the largest ResourceRequirement in the file.
       - class: ResourceRequirement
@@ -24,12 +25,14 @@ $graph:
         label: STAC item
         doc: >-
           The URL of a sentinel-2-c1-l2a or sentinel2_ard item with red, nir and blue bands. The workflow
-          fetches the item and reads only the area of interest from its bands.
+          fetches the item and reads only the area of interest from its bands, or the whole scene with no area.
         type: string
       aoi:
         label: Area of interest
-        doc: A GeoJSON Polygon, MultiPolygon, or a Feature with one of those, in EPSG:4326.
-        type: string
+        doc: >-
+          Optional. A GeoJSON Polygon, MultiPolygon, or a Feature with one of those, in EPSG:4326.
+          With no area, the output covers the whole scene.
+        type: string?
     outputs:
       - id: results
         type: Directory
@@ -53,7 +56,7 @@ $graph:
         networkAccess: true
     hints:
       DockerRequirement:
-        dockerPull: ghcr.io/eo-datahub/eodh-index-workflows:0.4.1
+        dockerPull: ghcr.io/eo-datahub/eodh-index-workflows:0.5.0
     baseCommand: ["python3", "/app/main.py"]
     arguments: ["--workflow=eodh-evi"]
     inputs:
@@ -63,7 +66,7 @@ $graph:
           prefix: --stac_item=
           separate: false
       aoi:
-        type: string
+        type: string?
         inputBinding:
           prefix: --aoi=
           separate: false

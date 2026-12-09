@@ -4,6 +4,22 @@ Changes to the helpers in `src/eodh_workflow/` and to the template around them. 
 To upgrade a workflow, replace `src/eodh_workflow/` and `tests/helpers/` with the ones from the new tag, then make
 the changes listed here.
 
+From 0.5.0 the file also lists workflow releases of `eodh-index-workflows`. A workflow release says when the helpers
+do not change.
+
+## 0.5.0
+
+Workflow release of `eodh-index-workflows`. The helpers in `src/eodh_workflow/` do not change.
+
+- `aoi` is optional for `eodh-ndvi`, `eodh-ndwi`, `eodh-evi`, `eodh-savi` and `eodh-nbr`. With no area, or a blank
+  one, the output covers the whole scene. The CWL types `aoi` as `string?`, and the records set `"required": false`.
+- With no area, the output item's footprint is the input item's geometry, not the edges of the tile grid.
+- A run with an area gives the same output as 0.4.1.
+- `eodh-dnbr` still requires `aoi`. Only its version changes.
+- Each single-index product has an `examples/eodh-<name>.l2a.no-aoi.execute.json` example with `stac_item` only.
+- The image retries a failed HTTP range request 8 times (`GDAL_HTTP_MAX_RETRY`), not 5. A whole scene makes many more
+  requests than an area of interest.
+
 ## 0.1.0
 
 First release. The helpers come from `eodh-raster-workflows` 2.0.2.

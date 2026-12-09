@@ -7,10 +7,10 @@
     ],
     "properties": {
         "created": "2026-11-26T00:00:00Z",
-        "updated": "2026-11-26T00:00:00Z",
+        "updated": "2026-12-08T00:00:00Z",
         "type": "workflow",
         "title": "NBR",
-        "description": "Calculates the Normalised Burn Ratio, (nir - swir22) / (nir + swir22), for one Sentinel-2 L2A or Sentinel-2 ARD item over an area of interest, on the 10 m nir grid. Values are the same as EOPro's NBR. The output is clipped to the area and shown with the rdylgn colour map from -1 to 1.",
+        "description": "Calculates the Normalised Burn Ratio, (nir - swir22) / (nir + swir22), for one Sentinel-2 L2A or Sentinel-2 ARD item over an area of interest, on the 10 m nir grid. Values are the same as EOPro's NBR. The output covers the area of interest, or the whole scene if no area is given, and is shown with the rdylgn colour map from -1 to 1.",
         "keywords": [
             "nbr",
             "burn",
@@ -55,8 +55,8 @@
                 "label": "Area of interest",
                 "type": "vector",
                 "hubType": "aoi",
-                "description": "The area to calculate NBR over, as a GeoJSON Polygon or MultiPolygon. Pixels outside it are left empty.",
-                "required": true
+                "description": "The area to calculate NBR over, as a GeoJSON Polygon or MultiPolygon. Pixels outside it are left empty. With no area, NBR covers the whole scene.",
+                "required": false
             }
         },
         "application:type": "cwl",
