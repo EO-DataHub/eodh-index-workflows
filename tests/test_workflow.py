@@ -98,7 +98,7 @@ def test_aoi_rejects_anything_else_saying_what_was_received(l2a_staged, tmp_path
         run_ndvi(l2a_staged, tmp_path / "out", aoi=aoi)
 
 
-@pytest.mark.parametrize("blank", ["", "  "], ids=["empty", "spaces"])
+@pytest.mark.parametrize("blank", ["", "  ", "NULL"], ids=["empty", "spaces", "ades-null"])
 def test_blank_aoi_gives_the_same_output_as_no_aoi(l2a_staged, tmp_path, blank):
     missing, missing_transform, _ = read_output(run_ndvi(l2a_staged, tmp_path / "missing", aoi=None))
     data, transform, _ = read_output(run_ndvi(l2a_staged, tmp_path / "blank", aoi=blank))
