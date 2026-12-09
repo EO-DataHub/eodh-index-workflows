@@ -7,6 +7,13 @@ the changes listed here.
 From 0.5.0 the file also lists workflow releases of `eodh-index-workflows`. A workflow release says when the helpers
 do not change.
 
+## 0.5.1
+
+Workflow release of `eodh-index-workflows`. The helpers in `src/eodh_workflow/` do not change.
+
+- An `aoi` of `NULL` means no area. ADES sends `NULL` for an optional input that the user left out, so in 0.5.0 a
+  Hub run without an area failed with `The aoi parameter is not GeoJSON. Received: NULL`.
+
 ## 0.5.0
 
 Workflow release of `eodh-index-workflows`. The helpers in `src/eodh_workflow/` do not change.

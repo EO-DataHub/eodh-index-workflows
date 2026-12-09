@@ -63,10 +63,16 @@ def parse_aoi(value: Optional[str]) -> dict:
     return {"type": geometry["type"], "coordinates": geometry["coordinates"]}
 
 
+# ADES (the ZOO kernel) sends this for an optional input that the user left out.
+_ZOO_MISSING = "NULL"
+
+
 def parse_optional_aoi(value: Optional[str]) -> Optional[dict]:
-    """The AOI geometry as `parse_aoi` gives it, or None when the value is missing, empty or only
-    whitespace (no AOI: the whole scene)."""
-    return None if _is_blank(value) else parse_aoi(value)
+    """The AOI geometry as `parse_aoi` gives it, or None when the value is missing, empty, only
+    whitespace or "NULL" (no AOI: the whole scene)."""
+    if _is_blank(value) or str(value).strip() == _ZOO_MISSING:
+        return None
+    return parse_aoi(value)
 
 
 def _preview(value, limit: int = 200) -> str:
