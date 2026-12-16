@@ -10,6 +10,8 @@ from eodh_workflow.inputs import asset_bands, band_common_name, is_geotiff
 L2A = "sentinel-2-c1-l2a"
 ARD = "sentinel2_ard"
 SUPPORTED_COLLECTIONS = (L2A, ARD)
+# sentinel2_ard values are reflectance x 1000 (uint16).
+ARD_SCALE = 0.001
 
 
 def find_band(stac_item: StacItemInput, common_name: str) -> Tuple[str, int]:
@@ -83,11 +85,13 @@ def brightness(stac_item: StacItemInput, common_name: str) -> Tuple[float, float
 
     sentinel-2-c1-l2a: the asset's `raster:bands` scale and offset, applied once. A missing scale
     fails; a missing offset is 0, as in the STAC raster extension.
-    sentinel2_ard: the raw values, scale 1 and offset 0.
+    sentinel2_ard: scale 0.001 and offset 0. ARD stores reflectance x 1000, and its items carry no
+    raster:bands scale. Formulas with an added constant (EVI's + 1, SAVI's + 0.5) need reflectance:
+    on the raw values the constant is too small to matter.
     """
     collection = stac_item.item.get("collection")
     if collection == ARD:
-        return 1.0, 0.0
+        return ARD_SCALE, 0.0
     if collection == L2A:
         key, index = find_band(stac_item, common_name)
         raster_bands = stac_item.assets[key].get("raster:bands") or []

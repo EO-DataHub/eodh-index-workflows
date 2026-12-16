@@ -21,6 +21,7 @@ from golden_data import (
     AOI,
     AOI_JSON,
     ITEM_IDS,
+    copy_staged,
     item_json_path,
     on_grid,
     polygon_mask,
@@ -101,11 +102,13 @@ GREEN = np.array([0.08, 0.1, 0.06])
             2.5 * (NIR - RED) / (NIR + 6.0 * RED - 7.5 * BLUE + 1.0),
             id="evi-eopro-coefficients",
         ),
-        pytest.param("savi", {"nir": NIR, "red": RED}, (NIR - RED) / ((NIR + RED + 0.5) * (1 + 0.5)), id="savi-l-half"),
+        pytest.param(
+            "savi", {"nir": NIR, "red": RED}, 1.5 * (NIR - RED) / (NIR + RED + 0.5), id="savi-textbook-l-half"
+        ),
         pytest.param("nbr", {"nir": NIR, "swir22": SWIR22}, (NIR - SWIR22) / (NIR + SWIR22), id="nbr-nir-swir22"),
     ],
 )
-def test_index_formula_matches_eopro(product, bands, expected):
+def test_index_formula(product, bands, expected):
     module = importlib.import_module(f"products.{product}")
     np.testing.assert_allclose(getattr(module, product)(**bands), expected, rtol=1e-6)
 
@@ -127,9 +130,14 @@ def test_evi_writes_eopro_coefficients_without_xarray_spatial():
         assert re.search(rf"\b{re.escape(value)}\b", source), value
 
 
-@pytest.mark.parametrize("name", ["l2a", "ard"])
-@pytest.mark.parametrize("product", ["evi", "savi", "nbr", "ndwi"])
-def test_index_matches_eopro_golden_inside_aoi_on_the_10m_grid(product, name, request, tmp_path):
+# EOPro's golden arrays hold where EOPro is right: the ratio indices on both collections, and EVI on
+# L2A. EOPro reads ARD as raw values (reflectance x 1000), so its ARD EVI and SAVI ignore the formula's
+# added constant; and its SAVI divides by 1.5 instead of multiplying. Those cases are tested below.
+GOLDEN_PARITY = [("nbr", "l2a"), ("nbr", "ard"), ("ndwi", "l2a"), ("ndwi", "ard"), ("evi", "l2a")]
+
+
+def _ours_on_golden_grid(product, name, request, tmp_path):
+    """(ours, golden, inside): our output on the grid of EOPro's golden array, and the AOI mask."""
     golden, golden_transform, golden_crs = read_golden(name, product)
     staged = request.getfixturevalue(f"{name}_staged")
     data, transform, crs = read_output(run_product(f"eodh-{product}", staged, tmp_path / "out"))
@@ -138,7 +146,40 @@ def test_index_matches_eopro_golden_inside_aoi_on_the_10m_grid(product, name, re
     ours = on_grid(data, transform, golden.shape, golden_transform)
     inside = polygon_mask(golden.shape, golden_transform, golden_crs)
     assert inside.sum() > 40000
+    return ours, golden, inside
+
+
+@pytest.mark.parametrize("product, name", GOLDEN_PARITY)
+def test_index_matches_eopro_golden_inside_aoi_on_the_10m_grid(product, name, request, tmp_path):
+    ours, golden, inside = _ours_on_golden_grid(product, name, request, tmp_path)
     assert np.allclose(ours[inside], golden[inside], equal_nan=True)
+
+
+def test_savi_is_eopro_savi_times_1_5_squared_on_l2a(request, tmp_path):
+    """EOPro divides by (1 + L) where the textbook SAVI multiplies, so ours is EOPro's x 1.5 x 1.5."""
+    ours, golden, inside = _ours_on_golden_grid("savi", "l2a", request, tmp_path)
+    assert np.allclose(ours[inside], golden[inside] * 1.5**2, equal_nan=True)
+
+
+@pytest.mark.parametrize("product", ["ndvi", "evi", "savi"])
+def test_ard_and_l2a_of_the_same_scene_give_similar_values(product, tmp_path):
+    """The golden L2A and ARD fixtures are the same date and AOI. On raw ARD values, EVI's median was
+    about 2.7 against 0.67 on L2A; on reflectance the two collections agree as closely as NDVI does."""
+    medians = {}
+    for name in ("l2a", "ard"):
+        staged = copy_staged(name, tmp_path / f"{name}_staged")
+        data, transform, crs = read_output(run_product(f"eodh-{product}", staged, tmp_path / f"{name}_out"))
+        values = data[polygon_mask(data.shape, transform, crs)]
+        medians[name] = float(np.median(values[np.isfinite(values)]))
+    assert abs(medians["ard"] - medians["l2a"]) < 0.1, medians
+
+
+def test_ard_brightness_is_reflectance_x_1000(ard_staged):
+    from common import brightness
+
+    item = read_staged_item(ard_staged)
+    for common_name in ("blue", "red", "nir"):
+        assert brightness(item, common_name) == (0.001, 0.0)
 
 
 @pytest.mark.parametrize(

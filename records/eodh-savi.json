@@ -10,7 +10,7 @@
         "updated": "2026-12-08T00:00:00Z",
         "type": "workflow",
         "title": "SAVI",
-        "description": "Calculates the Soil Adjusted Vegetation Index, (nir - red) / ((nir + red + 0.5) * 1.5), for one Sentinel-2 L2A or Sentinel-2 ARD item over an area of interest. Values are the same as EOPro's SAVI. The output covers the area of interest, or the whole scene if no area is given, and is shown with the ylgn colour map from -1 to 1.",
+        "description": "Calculates the Soil Adjusted Vegetation Index, 1.5 * (nir - red) / (nir + red + 0.5), for one Sentinel-2 L2A or Sentinel-2 ARD item over an area of interest. Both collections are read as surface reflectance, so the same scene gives similar values from either. The output covers the area of interest, or the whole scene if no area is given, and is shown with the ylgn colour map from -1 to 1.",
         "keywords": [
             "savi",
             "vegetation",

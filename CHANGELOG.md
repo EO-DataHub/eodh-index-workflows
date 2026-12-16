@@ -7,6 +7,21 @@ the changes listed here.
 From 0.5.0 the file also lists workflow releases of `eodh-index-workflows`. A workflow release says when the helpers
 do not change.
 
+## 0.6.0
+
+Workflow release of `eodh-index-workflows`. The helpers in `src/eodh_workflow/` do not change.
+
+- `sentinel2_ard` bands are read as surface reflectance: the raw values (reflectance x 1000) are multiplied by
+  0.001. Before, they were used as they are, as EOPro does. That made the constants in EVI (`+ 1`) and SAVI
+  (`+ 0.5`) too small to matter, so ARD EVI was mostly above 1, up to the hundreds, and ARD SAVI was about twice
+  the L2A value. ARD and L2A EVI and SAVI now agree for the same scene. NDVI, NDWI, NBR and dNBR are ratios, so
+  their values do not change.
+- `eodh-savi` uses the textbook SAVI, `1.5 * (nir - red) / (nir + red + 0.5)`. It used EOPro's
+  `(nir - red) / ((nir + red + 0.5) * 1.5)`, which divides by 1.5 where it should multiply, so values were 2.25
+  times too small.
+- EOPro parity tests now cover only the cases where EOPro is right: NBR and NDWI on both collections, and EVI on
+  L2A. A new test checks that ARD and L2A give similar NDVI, EVI and SAVI for the same scene.
+
 ## 0.5.1
 
 Workflow release of `eodh-index-workflows`. The helpers in `src/eodh_workflow/` do not change.
