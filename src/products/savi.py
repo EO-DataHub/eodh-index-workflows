@@ -1,4 +1,4 @@
-"""SAVI as EOPro computes it, (NIR - Red) / ((NIR + Red + L) * (1 + L)) with L = 0.5, and EOPro's rules."""
+"""SAVI, (1 + L) * (NIR - Red) / (NIR + Red + L) with L = 0.5 (Huete, 1988), with EOPro's nodata rules."""
 
 from pathlib import Path
 
@@ -9,14 +9,14 @@ from eodh_workflow import OutputSpec, WorkflowInputs
 
 NAME = "eodh-savi"
 
-# Soil brightness factor. EOPro uses xarray-spatial 0.4.0, which divides by (1 + L) rather than
-# multiplying by it as the textbook SAVI does; this module matches EOPro.
+# Soil brightness factor. EOPro (xarray-spatial 0.4.0) divides by (1 + L) instead of multiplying by
+# it, which makes SAVI 2.25 times too small. This module uses the textbook formula.
 L = 0.5
 
 
 def savi(nir: np.ndarray, red: np.ndarray) -> np.ndarray:
     with np.errstate(divide="ignore", invalid="ignore"):
-        return (nir - red) / ((nir + red + L) * (1 + L))
+        return (1 + L) * (nir - red) / (nir + red + L)
 
 
 def run(inputs: WorkflowInputs, output_dir: Path) -> OutputSpec:
@@ -29,7 +29,7 @@ def run(inputs: WorkflowInputs, output_dir: Path) -> OutputSpec:
         formula=savi,
         title="SAVI",
         description=(
-            "Soil Adjusted Vegetation Index, (NIR - Red) / ((NIR + Red + 0.5) * 1.5), from Sentinel-2 "
+            "Soil Adjusted Vegetation Index, 1.5 * (NIR - Red) / (NIR + Red + 0.5), from Sentinel-2 "
             "surface reflectance over the area of interest."
         ),
         keywords=["savi", "vegetation", "sentinel-2"],

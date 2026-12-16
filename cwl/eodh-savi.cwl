@@ -2,7 +2,7 @@ cwlVersion: v1.2
 $namespaces:
   s: https://schema.org/
 # Must equal the pyproject.toml version and the dockerPull tag. Change all of them with `make bump VERSION=x.y.z`.
-s:softwareVersion: 0.5.1
+s:softwareVersion: 0.6.0
 schemas:
   - http://schema.org/version/9.0/schemaorg-current-http.rdf
 
@@ -12,7 +12,7 @@ $graph:
     id: eodh-savi
     label: SAVI
     doc: >-
-      Soil Adjusted Vegetation Index, (nir - red) / ((nir + red + 0.5) * 1.5), for one Sentinel-2 L2A or
+      Soil Adjusted Vegetation Index, 1.5 * (nir - red) / (nir + red + 0.5), for one Sentinel-2 L2A or
       Sentinel-2 ARD item over an area of interest. Writes a COG clipped to the area, with renderable STAC.
       With no area, the COG covers the whole scene.
     requirements:
@@ -56,7 +56,7 @@ $graph:
         networkAccess: true
     hints:
       DockerRequirement:
-        dockerPull: ghcr.io/eo-datahub/eodh-index-workflows:0.5.1
+        dockerPull: ghcr.io/eo-datahub/eodh-index-workflows:0.6.0
     baseCommand: ["python3", "/app/main.py"]
     arguments: ["--workflow=eodh-savi"]
     inputs:

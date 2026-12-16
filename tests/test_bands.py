@@ -17,7 +17,7 @@ ROOT = Path(workflow.__file__).resolve().parent.parent
 # Bands with these common names, and the brightness rule from the plan's Decisions.
 EXPECTED_BANDS = {
     "l2a": {"red": ("red.tif", 1), "nir": ("nir.tif", 1), "scale": 0.0001, "offset": -0.1},
-    "ard": {"red": ("cog.tif", 3), "nir": ("cog.tif", 7), "scale": 1, "offset": 0},
+    "ard": {"red": ("cog.tif", 3), "nir": ("cog.tif", 7), "scale": 0.001, "offset": 0},
 }
 
 
